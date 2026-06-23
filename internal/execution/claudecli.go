@@ -128,8 +128,10 @@ func (e *ClaudeCliEngine) Execute(ctx context.Context, req *ExecutionRequest) (*
 	// Build the base args. --allowedTools is populated from e.allowedTools,
 	// which defaults to "all" (matching CopilotEngine's permissive eval
 	// posture) but can be narrowed to a safe subset per caller requirements.
+	// --max-turns caps the agentic loop as a safety net (the ctx deadline
+	// already enforces the wall-clock timeout via CommandContext).
 	allowedTools := strings.Join(e.allowedTools, ",")
-	args := []string{"-p", req.Message, "--output-format", "stream-json", "--verbose", "--allowedTools", allowedTools}
+	args := []string{"-p", req.Message, "--output-format", "stream-json", "--verbose", "--allowedTools", allowedTools, "--max-turns", "30"}
 
 	// Engine-level model first, request override second (req wins, appended last).
 	if e.modelID != "" {
