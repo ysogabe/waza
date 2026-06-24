@@ -131,7 +131,11 @@ func (e *ClaudeCliEngine) Execute(ctx context.Context, req *ExecutionRequest) (*
 	// --max-turns caps the agentic loop as a safety net (the ctx deadline
 	// already enforces the wall-clock timeout via CommandContext).
 	allowedTools := strings.Join(e.allowedTools, ",")
-	args := []string{"-p", req.Message, "--output-format", "stream-json", "--verbose", "--allowedTools", allowedTools, "--max-turns", "30"}
+	promptText := req.Message
+	if addendum := buildWorkspaceFilesAddendum(req.Resources); addendum != "" {
+		promptText = req.Message + "\n\n" + addendum
+	}
+	args := []string{"-p", promptText, "--output-format", "stream-json", "--verbose", "--allowedTools", allowedTools, "--max-turns", "30"}
 
 	// Engine-level model first, request override second (req wins, appended last).
 	if e.modelID != "" {
@@ -220,4 +224,29 @@ func (e *ClaudeCliEngine) Execute(ctx context.Context, req *ExecutionRequest) (*
 	}
 
 	return resp, nil
+}
+
+// buildWorkspaceFilesAddendum formats resource files as an XML-tagged block to
+// be appended to the user prompt. This mirrors how buildInstructionSystemMessage
+// injects instruction files, but targets the user message rather than the system
+// prompt because the resources are task-specific, not persistent instructions.
+//
+// Returns an empty string when resources is empty.
+func buildWorkspaceFilesAddendum(resources []ResourceFile) string {
+	if len(resources) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	sb.WriteString("<workspace_files>\n")
+	sb.WriteString("The following files are provided for this task:\n\n")
+	for _, r := range resources {
+		fmt.Fprintf(&sb, "<file path=%q>\n", r.Path)
+		sb.Write(r.Content)
+		if len(r.Content) > 0 && r.Content[len(r.Content)-1] != '\n' {
+			sb.WriteByte('\n')
+		}
+		sb.WriteString("</file>\n")
+	}
+	sb.WriteString("</workspace_files>")
+	return sb.String()
 }

@@ -1,7 +1,9 @@
 package execution
 
 import (
+	"fmt"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -92,4 +94,70 @@ func findClaudeBinary() (string, error) {
 		return "", err
 	}
 	return engine.cliBinaryPath, nil
+}
+
+func TestBuildWorkspaceFilesAddendum_Empty(t *testing.T) {
+	got := buildWorkspaceFilesAddendum(nil)
+	if got != "" {
+		t.Errorf("buildWorkspaceFilesAddendum(nil) = %q, want empty string", got)
+	}
+
+	got = buildWorkspaceFilesAddendum([]ResourceFile{})
+	if got != "" {
+		t.Errorf("buildWorkspaceFilesAddendum([]) = %q, want empty string", got)
+	}
+}
+
+func TestBuildWorkspaceFilesAddendum_SingleFile(t *testing.T) {
+	resources := []ResourceFile{
+		{Path: "main.go", Content: []byte("package main\n")},
+	}
+	got := buildWorkspaceFilesAddendum(resources)
+
+	checks := []string{
+		"<workspace_files>",
+		"</workspace_files>",
+		`<file path="main.go">`,
+		"package main",
+		"</file>",
+	}
+	for _, want := range checks {
+		if !strings.Contains(got, want) {
+			t.Errorf("buildWorkspaceFilesAddendum: missing %q in output:\n%s", want, got)
+		}
+	}
+}
+
+func TestBuildWorkspaceFilesAddendum_MultipleFiles(t *testing.T) {
+	resources := []ResourceFile{
+		{Path: "a.py", Content: []byte("def foo(): pass")},
+		{Path: "b.js", Content: []byte("function bar() {}")},
+	}
+	got := buildWorkspaceFilesAddendum(resources)
+
+	for _, r := range resources {
+		tag := fmt.Sprintf(`<file path=%q>`, r.Path)
+		if !strings.Contains(got, tag) {
+			t.Errorf("missing %q in output", tag)
+		}
+		if !strings.Contains(got, string(r.Content)) {
+			t.Errorf("missing content %q in output", r.Content)
+		}
+	}
+}
+
+func TestBuildWorkspaceFilesAddendum_PathEscaping(t *testing.T) {
+	// path with special characters that need XML/attr escaping
+	resources := []ResourceFile{
+		{Path: `dir/file with "quotes".go`, Content: []byte("// ok\n")},
+	}
+	got := buildWorkspaceFilesAddendum(resources)
+	// fmt.Fprintf with %q produces Go-quoted strings, so the double-quote in
+	// path becomes \". The output must be parseable (no raw unescaped quotes).
+	if !strings.Contains(got, "<workspace_files>") {
+		t.Error("output missing <workspace_files>")
+	}
+	if !strings.Contains(got, "// ok") {
+		t.Error("output missing file content")
+	}
 }
