@@ -21,8 +21,10 @@ inputs:
     - path: squares.py
 
 expected:
-  output_contains:
+  output_contains_any:
     - "list"
+    - "リスト"
+    - "内包表記"
   outcomes:
     - type: task_completed
   behavior:
