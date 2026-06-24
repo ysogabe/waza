@@ -32,6 +32,7 @@ type streamEnvelope struct {
 
 	// result event fields.
 	Result       string  `json:"result"`
+	IsError      bool    `json:"is_error"`
 	TotalCostUSD float64 `json:"total_cost_usd"`
 
 	// stream_event events carry a nested Anthropic streaming event.
@@ -160,7 +161,14 @@ func parseStream(r io.Reader, stderrReader io.Reader) (streamResult, error) {
 		case "result":
 			result.FinalOutput = env.Result
 			result.TotalCostUSD = env.TotalCostUSD
-			result.Success = true
+			if env.IsError {
+				// Surface the error text through Stderr so callers can include it
+				// in error messages. The CLI reports errors via stdout (result.result)
+				// not stderr, so without this the caller would see "stderr: " empty.
+				result.Stderr = env.Result
+			} else {
+				result.Success = true
+			}
 			if result.ClaudeSessionID == "" && env.SessionID != "" {
 				result.ClaudeSessionID = env.SessionID
 			}

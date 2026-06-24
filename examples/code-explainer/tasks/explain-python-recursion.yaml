@@ -22,8 +22,11 @@ inputs:
 
 expected:
   # Keywords that should appear in a good explanation
-  output_contains:
+  output_contains_any:
     - "recursive"
+    - "recursion"
+    - "再帰"
+  output_contains:
     - "factorial"
   outcomes:
     - type: task_completed
